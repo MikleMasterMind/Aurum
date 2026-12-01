@@ -205,6 +205,16 @@ Caddy then owns ports 80 and 443 (80 stays open for the ACME challenge and the H
 
 If you find a security issue, please open a private report via GitHub's Security tab rather than a public issue.
 
+### Automatic production updates
+
+The CI workflow can deploy pushes to `main` after the backend tests and frontend checks pass. It expects a running TLS Compose installation in `/root/Aurum`, with a clean `main` checkout and an `origin` the server can fetch from without prompting. The server needs Bash, `flock`, `curl`, and Docker Compose.
+
+1. Generate a dedicated SSH key for deployment and authorize its public key for `root` on the server. Store the private key only in the GitHub Actions `production` environment.
+2. In that environment, set `AURUM_DEPLOY_HOST` to the server hostname or IP (default SSH port), `AURUM_DEPLOY_SSH_KEY` to the private key, and `AURUM_DEPLOY_KNOWN_HOSTS` to the server's known_hosts entry verified against the server's SSH host key.
+3. Set the repository Actions variable `AURUM_DEPLOY_ENABLED` to `true`. The next push to `main` triggers deployment. You can also rerun CI for the latest push to `main`.
+
+Before each update, the deploy script writes a PostgreSQL custom-format dump to `/root/aurum-backups` and checks that `pg_restore` can read it. If that fails, the deployment stops before changing the checkout or restarting services. Updates reuse the existing database container and volume. Keep enough disk space for the dumps and manage their retention on the server. After startup, CI checks `/api/health` through Caddy over HTTPS. If a migration or health check fails, the workflow reports the failure and leaves the backup available for recovery.
+
 ## 🛠️ Tech Stack
 
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, Recharts

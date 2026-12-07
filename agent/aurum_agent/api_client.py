@@ -1,7 +1,7 @@
 """HTTP client for the Aurum REST API.
 
 A thin wrapper over httpx — the single place that knows the base URL,
-optional basic auth, and the error shape the backend returns. The
+cabinet sessions, and the error shape the backend returns. The
 idempotency rule lives here: only GET is retried on transport errors.
 A timed-out POST might have already been applied, so writes fail loudly
 instead of silently doubling a transaction.
@@ -84,21 +84,35 @@ class AurumClient:
         config: AgentConfig,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        auth = None
-        if config.api_user is not None:
+        if config.api_user is not None and config.api_password is None:
             # The pair is validated by load_config, but AgentConfig is a
-            # plain dataclass — a half-filled pair constructed directly
-            # fails fast here instead of silently sending a blank password.
-            if config.api_password is None:
-                raise ValueError("api_user is set but api_password is None")
-            auth = (config.api_user, config.api_password)
+            # plain dataclass, so guard manually constructed instances too.
+            raise ValueError("api_user is set but api_password is None")
+        self._login_lock = asyncio.Lock()
         self._client = httpx.AsyncClient(
             base_url=config.api_url,
-            auth=auth,
             timeout=REQUEST_TIMEOUT,
             transport=transport,
         )
         self._config = config
+
+    async def _request_with_session(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        """Sign in after a 401 and retry the request once if sign-in succeeds."""
+        session = self._client.cookies.get("aurum_session")
+        response = await self._client.request(method, path, **kwargs)
+        if response.status_code != 401 or self._config.api_user is None:
+            return response
+        # A 401 is rejected before the route runs, so retrying once after
+        # login does not repeat a financial write.
+        async with self._login_lock:
+            if self._client.cookies.get("aurum_session") == session:
+                login = await self._client.post(
+                    "/auth/login",
+                    json={"login": self._config.api_user, "password": self._config.api_password},
+                )
+                if login.is_error:
+                    return response
+        return await self._client.request(method, path, **kwargs)
 
     async def request(
         self,
@@ -124,7 +138,7 @@ class AurumClient:
         attempt = 0
         while True:
             try:
-                response = await self._client.request(method, path, params=params, json=json)
+                response = await self._request_with_session(method, path, params=params, json=json)
             except httpx.HTTPError as error:
                 if attempt >= retries:
                     # Model-facing text: English matches the tool layer

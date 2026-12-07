@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 
 # Inside the backend container uvicorn listens on 8000 (the Dockerfile
 # CMD), and the graph's tools are just another REST client of this very
-# app. Loopback, not nginx: no basic auth in the path, no TLS, no
+# app. Loopback with the current cabinet session, so no nginx or TLS and no
 # published port — the container talks only to itself.
 LOOPBACK_API_URL = "http://127.0.0.1:8000/api"
 
@@ -104,6 +104,27 @@ def chat_llm_settings() -> ChatLlmSettings | None:
     )
 
 
+class CabinetTransport(httpx.AsyncBaseTransport):
+    """Attach the calling cabinet's session without sharing an HTTP cookie jar."""
+
+    def __init__(self, transport: httpx.AsyncBaseTransport | None):
+        """Wrap the specified transport or create one for the loopback API."""
+        self.transport = transport if transport is not None else httpx.AsyncHTTPTransport()
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        """Forward the current session cookie to the finance API."""
+        from app.core.identity import COOKIE, current_token
+
+        token = current_token.get()
+        if token:
+            request.headers["Cookie"] = f"{COOKIE}={token}"
+        return await self.transport.handle_async_request(request)
+
+    async def aclose(self) -> None:
+        """Close the underlying HTTP transport."""
+        await self.transport.aclose()
+
+
 class AgentChatService:
     """Conversations of one instance: graph wiring plus pending-confirm registry."""
 
@@ -120,7 +141,7 @@ class AgentChatService:
         # agent behaviour does not fork between frontends. In production
         # the transport is None and httpx dials the loopback uvicorn; in
         # tests it is an ASGITransport around the app itself.
-        self._client = AurumClient(config, transport=transport)
+        self._client = AurumClient(config, transport=CabinetTransport(transport))
         self._config = config
         self._model = model
         self._bundle = build_tools(self._client)
@@ -129,7 +150,7 @@ class AgentChatService:
         # conversations alive together (and dies together on restart).
         self._checkpointer = InMemorySaver()
         self._graph: Any = None
-        self._graph_day = ""
+        self._graph_context: tuple[str, str] | None = None
         # Threads whose confirmation payload was sent to the browser and
         # now wait for decisions — also the guard that keeps free text
         # from sneaking past a pending write.
@@ -171,8 +192,6 @@ class AgentChatService:
         conversations survive the swap.
         """
         today = date.today().isoformat()
-        if self._graph is not None and self._graph_day == today:
-            return self._graph
         currency = "USD"
         try:
             payload = await self._client.request("GET", SETTINGS_PATH)
@@ -183,6 +202,9 @@ class AgentChatService:
             payload = None
         if isinstance(payload, dict):
             currency = str(payload.get("currency") or "USD")
+        context = (today, currency)
+        if self._graph is not None and self._graph_context == context:
+            return self._graph
         self._graph = build_agent_graph(
             self._model,
             self._bundle,
@@ -196,7 +218,7 @@ class AgentChatService:
             name_resolver=partial(find_names, self._client),
             checkpointer=self._checkpointer,
         )
-        self._graph_day = today
+        self._graph_context = context
         return self._graph
 
     async def send_message(self, thread_id: str, text: str) -> ChatTurn:
@@ -267,9 +289,8 @@ def create_chat_service(
         return None
     config = AgentConfig(
         api_url=LOOPBACK_API_URL,
-        # Basic auth is a terminal-agent concern (it enters through
-        # nginx); the loopback call never meets it, so the pair is
-        # explicitly empty rather than left to whoever reads env later.
+        # The terminal agent signs in with its configured credentials.
+        # The loopback transport forwards the current cabinet session.
         api_user=None,
         api_password=None,
         llm_base_url=settings.base_url,

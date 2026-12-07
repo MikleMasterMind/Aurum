@@ -5,6 +5,7 @@ import { defineConfig } from "@playwright/test";
 const baseURL = process.env.AURUM_E2E_BASE_URL ?? "http://localhost:3100";
 
 export default defineConfig({
+  globalSetup: "./global-setup.ts",
   testDir: "./tests",
   fullyParallel: false, // tests share one backend/DB and assert on exact totals — no isolation between them
   workers: 1,
@@ -12,6 +13,7 @@ export default defineConfig({
   reporter: [["list"]],
   use: {
     baseURL,
+    storageState: "test-results/owner.json",
     viewport: { width: 1440, height: 900 },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

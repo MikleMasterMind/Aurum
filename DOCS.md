@@ -49,30 +49,11 @@ this base URL — e.g. `GET /transactions` means `GET http://localhost:3000/api/
 
 ### Auth
 
-Aurum has no built-in login system or API keys — it's designed for one person to self-host one
-private instance. Access control is whatever you put in front of it:
+Send JSON credentials to `POST /api/auth/login` with `login` and `password`. Keep the returned `aurum_session` cookie and send it with subsequent requests. Sessions last 12 hours. `GET /api/auth/me` returns the current identity. Use `POST /api/auth/logout` to revoke the session and `POST /api/auth/password` with `current_password` and `password` to change the password.
 
-- **Nothing set:** if `AURUM_BASIC_AUTH_USER` / `AURUM_BASIC_AUTH_PASSWORD` are empty in `.env`
-  (the default), the API is completely open to anyone who can reach the host — no credentials
-  needed. Fine for `localhost`-only or a private network; **not** fine on the public internet.
-- **HTTP Basic Auth:** set both `AURUM_BASIC_AUTH_USER` and `AURUM_BASIC_AUTH_PASSWORD` in `.env`
-  and restart (`docker compose up -d`). Every request — UI and API alike — then requires an
-  `Authorization: Basic <base64(user:password)>` header, or the equivalent `-u user:password` flag
-  in curl.
+The owner lists and creates clients at `GET /api/clients` and `POST /api/clients`. Creation accepts `login` and returns the generated password. Use `PATCH /api/clients/{id}` with `active` to block or restore access, and `POST /api/clients/{id}/password` to reset the password. Financial routes and JSON backups are scoped to the signed-in cabinet.
 
-```bash
-# No auth configured
-curl http://localhost:3000/api/accounts
-
-# Basic Auth configured
-curl -u myuser:mypassword http://localhost:3000/api/accounts
-```
-
-`GET /api/health` is always open (no auth), even with Basic Auth configured — it exists for Docker
-healthchecks and uptime monitors.
-
-There's no per-endpoint permission model beyond this: whoever can authenticate can read, create,
-update, and delete everything.
+`GET /api/health` remains public for Docker and uptime monitors.
 
 ## Conventions
 
@@ -99,7 +80,7 @@ Standard HTTP status codes:
 | `200` / `201` | Success (`201` on `POST` that creates a resource) |
 | `204` | Success, no response body (deletes) |
 | `400` | Invalid request — a business rule was violated (e.g. wrong category kind, duplicate budget) |
-| `401` | Missing/invalid Basic Auth credentials (only when Basic Auth is configured) |
+| `401` | Invalid credentials or missing, expired, or revoked session |
 | `404` | Resource not found |
 | `422` | Request body failed schema validation (wrong type, missing required field, out-of-range value) |
 

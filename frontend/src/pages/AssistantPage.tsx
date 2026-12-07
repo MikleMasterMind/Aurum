@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { RefreshCw, Send } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { confirmChatCalls, resetChatThread, sendChatMessage } from "@/api/chat";
+import { CabinetId } from "@/components/auth/CabinetGate";
 import { ChatMarkdown } from "@/components/assistant/ChatMarkdown";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -48,14 +49,15 @@ interface PersistedChatView {
   decided: Record<string, boolean>;
 }
 
-function loadPersistedView(): PersistedChatView {
+/** Restore and validate the local display cache for this cabinet. */
+function loadPersistedView(viewKey: string): PersistedChatView {
   // A missing or corrupted entry starts clean — never worth crashing
   // the page over a display cache. Shapes are checked, not trusted,
   // down to the entries themselves: the renderer assumes text is a
   // string and args is an object, and a hand-tampered or foreign-
   // version entry must degrade, not crash render.
   try {
-    const raw = localStorage.getItem(VIEW_KEY);
+    const raw = localStorage.getItem(viewKey);
     if (!raw) return { messages: [], pending: null, decided: {} };
     const parsed = JSON.parse(raw) as Partial<PersistedChatView>;
     const messages = (Array.isArray(parsed.messages) ? parsed.messages : []).filter(
@@ -171,13 +173,16 @@ function formatArgs(
 export function AssistantPage() {
   const { t } = useTranslation();
   const { data: status, isLoading, isError } = useChatStatus();
+  const cabinetId = useContext(CabinetId);
+  const threadKey = `${THREAD_KEY}:${cabinetId}`;
+  const viewKey = `${VIEW_KEY}:${cabinetId}`;
 
-  const [threadId, setThreadId] = useState<string>(() => localStorage.getItem(THREAD_KEY) ?? "");
+  const [threadId, setThreadId] = useState<string>(() => localStorage.getItem(threadKey) ?? "");
   // One logical parse per mount feeds all three states: in production
   // the lazy initializer runs once (dev's StrictMode double-invokes it
   // — one extra harmless read) — and the view returns as it was left,
   // modulo the LOG_CAP trim.
-  const [restored] = useState(loadPersistedView);
+  const [restored] = useState(() => loadPersistedView(viewKey));
   const [messages, setMessages] = useState<UiMessage[]>(restored.messages);
   const [pending, setPending] = useState<ChatPendingCall[] | null>(restored.pending);
   // Per-card decisions until the whole batch is answered — the backend
@@ -192,8 +197,8 @@ export function AssistantPage() {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (threadId) localStorage.setItem(THREAD_KEY, threadId);
-  }, [threadId]);
+    if (threadId) localStorage.setItem(threadKey, threadId);
+  }, [threadId, threadKey]);
 
   // The view outlives the route: written on every change so returning
   // to the tab (or reloading) brings the log, the cards and the half-
@@ -201,14 +206,14 @@ export function AssistantPage() {
   // lands here as the empty snapshot — no special casing needed.
   useEffect(() => {
     localStorage.setItem(
-      VIEW_KEY,
+      viewKey,
       JSON.stringify({
         messages: messages.slice(-LOG_CAP),
         pending,
         decided,
       })
     );
-  }, [messages, pending, decided]);
+  }, [messages, pending, decided, viewKey]);
 
   // Keep the newest turn in view — on mobile the log scrolls under the
   // keyboard otherwise, and the just-typed message must stay visible.

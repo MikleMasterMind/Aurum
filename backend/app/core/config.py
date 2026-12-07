@@ -37,11 +37,9 @@ class Settings(BaseSettings):
     coingecko_api_key: str = ""
 
     # Swagger/ReDoc/openapi.json at /api/docs. On by default because the API
-    # is a documented feature of this app (see DOCS.md), and because when
-    # basic auth is configured these sit behind it like everything else under
-    # /api/. Turn it off on an instance that's reachable from the internet
-    # *without* basic auth: an open /api/openapi.json is a complete,
-    # machine-readable map of every endpoint and payload shape.
+    # is a documented feature of this app (see DOCS.md). Cabinet login is
+    # required to access the interactive documentation and the machine-readable
+    # map of endpoints and payload shapes. Set this to false to disable them.
     enable_docs: bool = True
 
     @property

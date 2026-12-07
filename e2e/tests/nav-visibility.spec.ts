@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 
 // Sidebar section visibility (Settings → «Разделы в меню»): unchecking a
 // section removes its entry from the desktop rail and the mobile drawer,
@@ -11,22 +11,10 @@ import { test, expect, type Page } from "@playwright/test";
 const CRYPTO = { name: "Криптовалюта", exact: true } as const;
 const ROI = { name: "Доходность", exact: true } as const;
 
-/** The throwaway e2e stack runs without Basic Auth, so a fresh browser
- * context always gets the app's one-time "Authentication not configured"
- * warning (components/auth/NoAuthModal.tsx) rendered over the UI — it has
- * no backdrop-click/Escape way out by design, only this button. Dismissing
- * it once per test unblocks every later click; the acknowledgement
- * persists in the context's localStorage for the rest of the test. */
-async function dismissNoAuthWarning(page: Page) {
-  const accept = page.getByRole("button", { name: "Я понимаю риски и хочу продолжить", exact: true });
-  await expect(accept).toBeVisible();
-  await accept.click();
-}
-
+/** Global setup signs the isolated browser contexts in as the test owner. */
 test.describe("nav visibility", () => {
   test("hiding crypto removes it from rail and mobile drawer, and survives reload", async ({ page }) => {
     await page.goto("/");
-    await dismissNoAuthWarning(page);
     await expect(page.getByRole("link", CRYPTO)).toBeVisible();
 
     // The settings page still shows the desktop rail — the entry must
@@ -68,7 +56,6 @@ test.describe("nav visibility", () => {
 
   test("hiding both sections keeps the rest of the menu intact", async ({ page }) => {
     await page.goto("/settings");
-    await dismissNoAuthWarning(page);
     await page.getByRole("checkbox", CRYPTO).uncheck();
     await page.getByRole("checkbox", ROI).uncheck();
 

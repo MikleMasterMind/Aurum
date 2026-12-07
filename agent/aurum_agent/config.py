@@ -85,14 +85,14 @@ def load_config(env_file: Path | None = None) -> AgentConfig:
             "OpenRouter: openrouter.ai/settings/keys) и добавьте его в корневой .env."
         )
 
-    # Basic auth is a login+password pair: half of it is almost certainly
+    # Cabinet credentials are a login+password pair: half of it is almost certainly
     # a .env editing mistake, and failing here beats a cryptic 401 later.
     api_user = (os.getenv("AURUM_AGENT_API_USER") or "").strip() or None
     api_password = (os.getenv("AURUM_AGENT_API_PASSWORD") or "").strip() or None
     if (api_user is None) != (api_password is None):
         raise ConfigError(
             "AURUM_AGENT_API_USER и AURUM_AGENT_API_PASSWORD должны быть заданы "
-            "вместе — basic auth требует пару логин и пароль. Заполните оба "
+            "вместе — для входа в кабинет нужны логин и пароль. Заполните оба "
             "значения или очистите оба в корневом .env."
         )
 

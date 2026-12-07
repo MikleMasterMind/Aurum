@@ -55,17 +55,24 @@ async def test_request_joins_base_url_and_path() -> None:
     assert str(seen[0].url) == "http://test.local/api/accounts"
 
 
-async def test_basic_auth_header_is_sent() -> None:
+async def test_login_retries_with_cabinet_cookie() -> None:
+    """Check that a 401 triggers login and the retried request carries its cookie."""
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(200, json={})
+        if request.url.path == "/api/auth/login":
+            assert request.method == "POST"
+            return httpx.Response(200, json={}, headers={"Set-Cookie": "aurum_session=fixture; Path=/"})
+        if request.headers.get("Cookie") == "aurum_session=fixture":
+            return httpx.Response(200, json={})
+        return httpx.Response(401, json={})
 
-    async with make_client(handler, api_user="misha", api_password="secret") as client:
+    async with make_client(handler, api_user="fixture-user", api_password="fixture-password") as client:
         await client.request("GET", "/accounts")
 
-    assert seen[0].headers["Authorization"] == "Basic bWlzaGE6c2VjcmV0"
+    assert [request.url.path for request in seen] == ["/api/accounts", "/api/auth/login", "/api/accounts"]
+    assert seen[-1].headers["Cookie"] == "aurum_session=fixture"
 
 
 async def test_no_auth_header_by_default() -> None:

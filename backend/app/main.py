@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from urllib.parse import urlsplit
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
@@ -16,6 +18,7 @@ from app.api.routes import (
     dashboard,
     goals,
     insights,
+    identity,
     net_worth,
     recurring,
     reports,
@@ -24,6 +27,8 @@ from app.api.routes import (
     transactions,
 )
 from app.core.config import APP_VERSION, get_settings
+from app.core.identity import COOKIE, authenticate, current_token
+from app.db.cabinets import upgrade_clients
 from app.db.seed import seed_default_account, seed_default_app_settings, seed_default_categories
 from app.db.session import AsyncSessionLocal
 from app.services.agent_chat import close_chat_service
@@ -33,6 +38,7 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await upgrade_clients()
     async with AsyncSessionLocal() as session:
         await seed_default_categories(session)
         await seed_default_account(session)
@@ -67,6 +73,7 @@ app = FastAPI(
 # client of their instance, which is exactly what the README's "fine if it's
 # only reachable from localhost" advice assumes can't happen.
 cors_origins = settings.cors_origins_list
+trusted_origins = set(cors_origins) - {"*"}
 if cors_origins:
     app.add_middleware(
         CORSMiddleware,
@@ -76,6 +83,38 @@ if cors_origins:
         allow_headers=["*"],
     )
 
+@app.middleware("http")
+async def cabinet_identity(request: Request, call_next):
+    """Validate API session and origin and bind the session to downstream calls."""
+    path = request.url.path
+    if path.startswith("/api/") and path != "/api/health":
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            origin = request.headers.get("origin")
+            if origin and origin not in trusted_origins:
+                try:
+                    parsed = urlsplit(origin)
+                except ValueError:
+                    return JSONResponse({"detail": "Invalid request origin"}, status_code=403)
+                if parsed.scheme not in {"http", "https"} or parsed.netloc != request.headers.get("host"):
+                    return JSONResponse({"detail": "Invalid request origin"}, status_code=403)
+        if path != "/api/auth/login" and request.method != "OPTIONS":
+            request.state.identity = await authenticate(request)
+            expected = request.headers.get("x-aurum-cabinet")
+            if request.state.identity is None or (
+                expected and expected != str(request.state.identity["id"])
+            ):
+                return JSONResponse({"detail": "Login required"}, status_code=401)
+    token = current_token.set(request.cookies.get(COOKIE))
+    try:
+        response = await call_next(request)
+        if path.startswith("/api/") and path != "/api/health":
+            response.headers["Cache-Control"] = "no-store"
+        return response
+    finally:
+        current_token.reset(token)
+
+
+app.include_router(identity.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(accounts.router, prefix="/api")
 app.include_router(categories.router, prefix="/api")

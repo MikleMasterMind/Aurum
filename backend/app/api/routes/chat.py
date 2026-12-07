@@ -11,7 +11,7 @@ page localizes.
 
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.schemas.chat import (
     ChatConfirmIn,
@@ -59,27 +59,35 @@ async def chat_status(
     return ChatStatusOut(configured=True, model=service.model_name)
 
 
+def thread_key(request: Request, thread_id: str) -> str:
+    """Namespace the browser's thread identifier by authenticated user."""
+    return f'{request.state.identity["id"]}:{thread_id}'
+
+
 @router.post("/messages", response_model=ChatTurnOut)
 async def send_message(
     payload: ChatMessageIn,
+    request: Request,
     service: AgentChatService = Depends(require_chat_service),
 ) -> ChatTurnOut:
-    turn = await service.send_message(payload.thread_id, payload.text)
+    turn = await service.send_message(thread_key(request, payload.thread_id), payload.text)
     return ChatTurnOut(reply=turn.reply, pending=turn.pending, error=turn.error)
 
 
 @router.post("/confirm", response_model=ChatTurnOut)
 async def confirm_pending(
     payload: ChatConfirmIn,
+    request: Request,
     service: AgentChatService = Depends(require_chat_service),
 ) -> ChatTurnOut:
-    turn = await service.confirm(payload.thread_id, payload.decisions)
+    turn = await service.confirm(thread_key(request, payload.thread_id), payload.decisions)
     return ChatTurnOut(reply=turn.reply, pending=turn.pending, error=turn.error)
 
 
 @router.post("/reset", response_model=ChatResetOut)
 async def reset_thread(
     payload: ChatResetIn,
+    request: Request,
     service: AgentChatService | None = Depends(get_chat_service),
 ) -> ChatResetOut:
     """A fresh thread id — works even unconfigured, so the page can hand
@@ -88,7 +96,7 @@ async def reset_thread(
     """
     if service is not None:
         if payload.thread_id:
-            service.drop_thread(payload.thread_id)
+            service.drop_thread(thread_key(request, payload.thread_id))
         return ChatResetOut(thread_id=service.new_thread_id())
     # Unconfigured: nothing to drop (no service ever confirmed anything),
     # a fresh opaque key is all the caller needs.

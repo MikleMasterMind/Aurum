@@ -292,6 +292,14 @@ async def test_approved_write_creates_transaction(
     )
     thread = await _new_thread(client)
     await client.post("/chat/messages", json={"thread_id": thread, "text": "запиши"})
+    created = await client.post("/clients", json={"login": "chat-isolation-fixture"})
+    assert created.status_code == 201, created.text
+    user = created.json()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test/api") as other:
+        logged_in = await other.post("/auth/login", json={"login": user["login"], "password": user["password"]})
+        assert logged_in.status_code == 200
+        denied = await other.post("/chat/confirm", json={"thread_id": thread, "decisions": [True]})
+        assert denied.json()["error"] == "confirm_expired"
     resp = await client.post("/chat/confirm", json={"thread_id": thread, "decisions": [True]})
     body = resp.json()
     assert body["reply"] == "Записал: расход 1500.00, Продукты на неделю."

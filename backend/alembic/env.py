@@ -2,7 +2,7 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import pool
+from sqlalchemy import func, pool, select
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.core.config import get_settings
@@ -26,7 +26,7 @@ from app.models import (  # noqa: F401 — registers metadata
 )
 
 config = context.config
-if config.config_file_name is not None:
+if config.config_file_name is not None and "connection" not in config.attributes:
     fileConfig(config.config_file_name)
 
 config.set_main_option("sqlalchemy.url", get_settings().database_url)
@@ -42,7 +42,10 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    schema = config.attributes.get("cabinet_schema")
+    if schema:
+        connection.execute(select(func.set_config("search_path", schema, True)))
+    context.configure(connection=connection, target_metadata=target_metadata, version_table_schema=schema)
     with context.begin_transaction():
         context.run_migrations()
 
@@ -62,5 +65,7 @@ async def run_migrations_online() -> None:
 
 if context.is_offline_mode():
     run_migrations_offline()
+elif "connection" in config.attributes:
+    do_run_migrations(config.attributes["connection"])
 else:
     asyncio.run(run_migrations_online())

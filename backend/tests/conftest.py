@@ -6,8 +6,8 @@ Alembic chain, and dropped again at the end of the run. The app's own
 ``AsyncSessionLocal``/``lifespan`` (which would touch the real ``aurum``
 database with the user's actual financial history) is never invoked: the
 ASGI app is exercised directly over httpx without running startup events,
-and the ``get_session`` dependency is overridden per-test to point at the
-test database instead. See tests/README.md for how to run this.
+and the authentication and cabinet session factories are bound to the
+test database per test instead. See tests/README.md for how to run this.
 """
 import asyncio
 import os
@@ -18,11 +18,15 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
+from sqlalchemy import event, select, text
+from sqlalchemy.schema import DropSchema
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.api.deps import get_session
+from app.api.routes import identity as identity_routes
+from app.core import identity
+from app.db import cabinets
 from app.core.config import get_settings
+from app.db.auth_tables import LOGIN_ATTEMPTS, SESSIONS, USERS
 from app.db.base import Base
 from app.db.seed import seed_default_account, seed_default_app_settings, seed_default_categories
 from app.main import app
@@ -80,14 +84,21 @@ def _test_database() -> Generator[None, None, None]:
 
 
 @pytest_asyncio.fixture
-async def test_sessionmaker(_test_database) -> AsyncGenerator[async_sessionmaker[AsyncSession], None]:
+async def test_sessionmaker(_test_database, monkeypatch) -> AsyncGenerator[async_sessionmaker[AsyncSession], None]:
     # Function-scoped, not session-scoped: pytest-asyncio gives each test
     # function its own event loop, and an asyncpg engine/pool created under
     # one loop can't be reused from another ("attached to a different
     # loop"). Recreating the engine per test keeps it bound to whichever
     # loop is actually running.
     engine = create_async_engine(_url(TEST_DB_NAME), pool_pre_ping=True)
-    yield async_sessionmaker(bind=engine, expire_on_commit=False, autoflush=False)
+    factory = async_sessionmaker(bind=engine, expire_on_commit=False, autoflush=False)
+    event.listen(engine.sync_engine, "begin", cabinets.cabinet_search_path)
+    monkeypatch.setattr(cabinets, "engine", engine)
+    monkeypatch.setattr(cabinets, "AsyncSessionLocal", factory)
+    monkeypatch.setattr(identity, "AsyncSessionLocal", factory)
+    monkeypatch.setattr(identity_routes, "AsyncSessionLocal", factory)
+    monkeypatch.setattr(identity_routes, "engine", engine)
+    yield factory
     await engine.dispose()
 
 
@@ -97,6 +108,11 @@ async def _clean_database(test_sessionmaker):
     settings before each test, so tests never see leftovers from a previous
     one and never have to guess at auto-incremented IDs from prior runs."""
     async with test_sessionmaker() as session:
+        schemas = await session.scalars(select(USERS.c.cabinet).where(~USERS.c.owner))
+        for schema in schemas:
+            await session.execute(DropSchema(schema, cascade=True))
+        for table in (SESSIONS, USERS, LOGIN_ATTEMPTS):
+            await session.execute(table.delete())
         for table in reversed(Base.metadata.sorted_tables):
             await session.execute(text(f'TRUNCATE TABLE "{table.name}" RESTART IDENTITY CASCADE'))
         await session.commit()
@@ -108,15 +124,15 @@ async def _clean_database(test_sessionmaker):
 
 @pytest_asyncio.fixture
 async def client(test_sessionmaker) -> AsyncGenerator[AsyncClient, None]:
-    async def override_get_session() -> AsyncGenerator[AsyncSession, None]:
-        async with test_sessionmaker() as session:
-            yield session
-
-    app.dependency_overrides[get_session] = override_get_session
+    await identity.create_owner("test-owner", "test-only-password")
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test/api") as ac:
-        yield ac
-    app.dependency_overrides.clear()
+        response = await ac.post("/auth/login", json={"login": "test-owner", "password": "test-only-password"})
+        assert response.status_code == 200
+        try:
+            yield ac
+        finally:
+            app.dependency_overrides.clear()
 
 
 @pytest_asyncio.fixture

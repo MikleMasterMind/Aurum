@@ -81,7 +81,7 @@ template.
 | `AURUM_AGENT_LLM_BASE_URL` | `https://api.z.ai/api/paas/v4/` | Any OpenAI-compatible API endpoint. |
 | `AURUM_AGENT_LLM_MODEL` | `glm-5.3-flash` | Model id at that endpoint. |
 | `AURUM_AGENT_API_URL` | `http://localhost:3000/api` | Your running instance (through nginx). |
-| `AURUM_AGENT_API_USER` / `_PASSWORD` | empty | Fill only if basic auth is enabled on the instance — the same pair the web UI asks for. |
+| `AURUM_AGENT_API_USER` / `_PASSWORD` | empty | Login and password of the cabinet the terminal agent should use. |
 
 ### Where to get the base URL and the key
 

@@ -122,7 +122,6 @@ At minimum, change these two before going any further:
 | Variable | What it does |
 |---|---|
 | `AURUM_POSTGRES_PASSWORD` | Password for Aurum's own Postgres container. The template ships with `change-me` on purpose — replace it with something real. |
-| `AURUM_BASIC_AUTH_USER` / `AURUM_BASIC_AUTH_PASSWORD` | **Aurum has no login screen of its own.** Leave these blank and the app has no password at all — fine if it's only reachable from `localhost`, not fine anywhere else. Set both to put an HTTP Basic Auth prompt in front of the whole app. See [Security & Self-Hosting](#-security--self-hosting) below. |
 
 Everything else in `.env` (currency, CORS, the port Aurum listens on) has a sensible default and can be left alone for a first run.
 
@@ -171,10 +170,13 @@ or open `/api/docs` on your running instance for interactive Swagger docs.
 
 ## 🔒 Security & Self-Hosting
 
-**Aurum has no built-in login system.** It's built for one person to self-host one private instance of their own financial data — not as a multi-tenant service with per-user accounts. That's a deliberate trade-off, not an oversight, but it means:
+Aurum requires an account. After starting a new or upgraded installation, create the owner from the server:
 
-- If you leave `AURUM_BASIC_AUTH_USER` / `AURUM_BASIC_AUTH_PASSWORD` unset in `.env`, **anyone who can reach the container can read, edit, and delete all of it — no password prompt at all.** The app itself now says so on first load, with a warning you have to dismiss. This is fine if Aurum is only reachable from `localhost`.
-- Set both variables before exposing your instance beyond your own machine (a VPS, a subdomain, a Tailscale/VPN endpoint someone else might share). This turns on an HTTP Basic Auth prompt in front of the entire app, UI and API alike.
+```bash
+docker compose exec backend python -m app.cli create-owner
+```
+
+On upgrade the owner retains the existing financial data. Create separate accounts from **Clients** and share the generated initial passwords privately. Each client has independent finance data and can change their password. Blocking a client revokes access and preserves their data. Old nginx Basic Auth settings no longer control access.
 
 ### Two settings that decide who can reach you
 
@@ -189,7 +191,7 @@ If you open the bind address, add whatever you type in the address bar to `AURUM
 
 ### Serving it over HTTPS
 
-Aurum speaks plain HTTP by design — certificates belong to a dedicated terminator, not to the app's own nginx. Basic Auth sends your password on **every** request, so without TLS anyone who can see the traffic has it.
+Aurum speaks plain HTTP by design — certificates belong to a dedicated terminator, not to the app's own nginx. Use HTTPS for remote access to protect passwords, session cookies, and financial data in transit.
 
 A ready-to-use Caddy setup ships with the repo (`docker-compose.tls.yml` + `Caddyfile`). It gets a Let's Encrypt certificate on first start and renews it by itself:
 

@@ -36,6 +36,10 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 
+export AURUM_E2E_LOGIN=e2e-owner
+export AURUM_E2E_PASSWORD="$(openssl rand -hex 18)"
+$COMPOSE exec -T backend python -c 'import asyncio, sys; from app.core.identity import create_owner; asyncio.run(create_owner(sys.argv[1], sys.stdin.read().strip()))' "$AURUM_E2E_LOGIN" <<< "$AURUM_E2E_PASSWORD"
+
 cd e2e
 npm install
 AURUM_E2E_BASE_URL="http://localhost:${AURUM_WEB_PORT}" npx playwright test "$@"

@@ -5,6 +5,20 @@ export type Language = "ru" | "en";
 const STORAGE_KEY = "aurum:language";
 
 const ru = {
+  "cabinet.login": "Логин",
+  "cabinet.password": "Пароль",
+  "cabinet.signIn": "Войти",
+  "cabinet.signOut": "Выйти",
+  "cabinet.loginFailed": "Не удалось войти. Проверьте логин и пароль.",
+  "cabinet.failed": "Не удалось выполнить действие.",
+  "cabinet.change": "Сменить пароль",
+  "cabinet.newPassword": "Новый пароль",
+  "cabinet.clients": "Клиенты",
+  "cabinet.create": "Создать клиента",
+  "cabinet.issued": "Пароль клиента",
+  "cabinet.block": "Заблокировать",
+  "cabinet.enable": "Восстановить доступ",
+  "cabinet.reset": "Сбросить пароль",
   "nav.dashboard": "Дашборд",
   "nav.netWorth": "Капитал",
   "nav.crypto": "Криптовалюта",
@@ -582,6 +596,20 @@ const ru = {
 };
 
 const en: Record<keyof typeof ru, string> = {
+  "cabinet.login": "Username",
+  "cabinet.password": "Password",
+  "cabinet.signIn": "Sign in",
+  "cabinet.signOut": "Sign out",
+  "cabinet.loginFailed": "Sign-in failed. Check your username and password.",
+  "cabinet.failed": "The action could not be completed.",
+  "cabinet.change": "Change password",
+  "cabinet.newPassword": "New password",
+  "cabinet.clients": "Clients",
+  "cabinet.create": "Create client",
+  "cabinet.issued": "Client password",
+  "cabinet.block": "Block",
+  "cabinet.enable": "Restore access",
+  "cabinet.reset": "Reset password",
   "nav.dashboard": "Dashboard",
   "nav.netWorth": "Net Worth",
   "nav.crypto": "Crypto",

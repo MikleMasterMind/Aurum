@@ -147,13 +147,27 @@ export function CabinetGate({ children }: { children: (controls: CabinetControls
 function PasswordForm({ onSuccess }: { onSuccess: () => void }) {
   const { t } = useTranslation();
   const [failed, setFailed] = useState(false);
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [passwordLength, setPasswordLength] = useState(0);
+  const minLength = 12;
+  const maxLength = 256;
   /** Submit the current and replacement passwords. */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
+    const formData = new FormData(form);
+    const length = Array.from(String(formData.get("password") ?? "")).length;
+    setPasswordLength(length);
     setFailed(false);
+    if (length < minLength || length > maxLength) {
+      const field = form.elements.namedItem("password") as HTMLInputElement;
+      field.setCustomValidity(t("cabinet.passwordLength", { min: minLength, max: maxLength }));
+      field.reportValidity();
+      return;
+    }
     try {
-      await api.post("/auth/password", Object.fromEntries(new FormData(form)));
+      await api.post("/auth/password", Object.fromEntries(formData));
       if (form.isConnected) onSuccess();
     } catch {
       setFailed(true);
@@ -161,8 +175,33 @@ function PasswordForm({ onSuccess }: { onSuccess: () => void }) {
   }
   return (
     <form className="mx-auto grid max-w-sm gap-3 px-4 py-6" onSubmit={(event) => void submit(event)}>
-      <label>{t("cabinet.password")}<Input type="password" name="current_password" autoComplete="current-password" required /></label>
-      <label>{t("cabinet.newPassword")}<Input type="password" name="password" autoComplete="new-password" minLength={12} maxLength={256} required /></label>
+      <div>
+        <label htmlFor="current-password">{t("cabinet.currentPassword")}</label>
+        <div className="flex items-center gap-2">
+          <Input id="current-password" className="min-w-0" type={showCurrent ? "text" : "password"} name="current_password" autoComplete="current-password" required />
+          <Button type="button" variant="secondary" aria-label={t(showCurrent ? "cabinet.hidePasswordFor" : "cabinet.showPasswordFor", { field: t("cabinet.currentPassword") })} aria-controls="current-password" onClick={() => setShowCurrent(!showCurrent)}>
+            {t(showCurrent ? "cabinet.hidePassword" : "cabinet.showPassword")}
+          </Button>
+        </div>
+      </div>
+      <div>
+        <label htmlFor="new-password">{t("cabinet.newPassword")}</label>
+        <div className="flex items-center gap-2">
+          <Input id="new-password" className="min-w-0" type={showNew ? "text" : "password"} name="password" autoComplete="new-password" aria-describedby="new-password-help" required onChange={(event) => {
+            event.currentTarget.setCustomValidity("");
+            setPasswordLength(Array.from(event.currentTarget.value).length);
+          }} />
+          <Button type="button" variant="secondary" aria-label={t(showNew ? "cabinet.hidePasswordFor" : "cabinet.showPasswordFor", { field: t("cabinet.newPassword") })} aria-controls="new-password" onClick={() => setShowNew(!showNew)}>
+            {t(showNew ? "cabinet.hidePassword" : "cabinet.showPassword")}
+          </Button>
+        </div>
+        <div id="new-password-help" className="mt-1 text-sm">
+          <p>{t("cabinet.passwordLength", { min: minLength, max: maxLength })}</p>
+          <p>{t("cabinet.passwordCount", { count: passwordLength })}</p>
+          {passwordLength < minLength && <p>{t("cabinet.passwordRemaining", { count: minLength - passwordLength })}</p>}
+          {passwordLength > maxLength && <p>{t("cabinet.passwordExcess", { count: passwordLength - maxLength })}</p>}
+        </div>
+      </div>
       <Button type="submit">{t("cabinet.change")}</Button>
       {failed && <p role="alert">{t("cabinet.failed")}</p>}
     </form>

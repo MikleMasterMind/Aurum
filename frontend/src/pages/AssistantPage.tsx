@@ -320,6 +320,11 @@ export function AssistantPage() {
     await runTurn(() => confirmChatCalls(threadId, pending.map((item) => next[item.id] ?? false)));
   };
 
+  const handleApproveAll = async () => {
+    if (!pending || busy) return;
+    await runTurn(() => confirmChatCalls(threadId, pending.map(() => true)));
+  };
+
   const handleReset = async () => {
     if (busy) return;
     try {
@@ -438,6 +443,11 @@ export function AssistantPage() {
         {pending && (
           <div className="mr-auto max-w-[92%] space-y-2 rounded-2xl border border-danger/30 bg-surface-1 p-4">
             <p className="text-sm font-medium text-text-primary">{t("assistant.confirm.title")}</p>
+            {pending.length > 1 && (
+              <Button onClick={handleApproveAll} disabled={busy}>
+                {t("assistant.confirm.approveAll")}
+              </Button>
+            )}
             {pending.map((call) => {
               const decidedThis = decided[call.id];
               return (

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { NavLink } from "react-router-dom";
-import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { KeyRound, LogOut, PanelLeftClose, PanelLeftOpen, UserRound, Users, X } from "lucide-react";
+import type { CabinetControls } from "@/components/auth/CabinetGate";
 import { Logo } from "@/components/layout/Logo";
 import { NAV_ITEMS, visibleNavItems } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
@@ -12,9 +13,10 @@ interface NavListProps {
    * pages themselves stay reachable by direct URL. */
   hiddenRoutes: string[];
   onNavigate?: () => void;
+  cabinetPanelOpen: boolean;
 }
 
-function NavList({ collapsed, hiddenRoutes, onNavigate }: NavListProps) {
+function NavList({ collapsed, hiddenRoutes, onNavigate, cabinetPanelOpen }: NavListProps) {
   const { t } = useTranslation();
 
   return (
@@ -51,12 +53,13 @@ function NavList({ collapsed, hiddenRoutes, onNavigate }: NavListProps) {
             to={item.to}
             end={item.to === "/"}
             onClick={onNavigate}
+            aria-current={cabinetPanelOpen ? false : "page"}
             title={collapsed ? label : undefined}
             className={({ isActive }) =>
               cn(
                 "flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-2 hover:text-text-primary",
                 collapsed && "justify-center px-0",
-                isActive && "bg-surface-2 text-text-primary"
+                isActive && !cabinetPanelOpen && "bg-surface-2 text-text-primary"
               )
             }
           >
@@ -69,7 +72,68 @@ function NavList({ collapsed, hiddenRoutes, onNavigate }: NavListProps) {
   );
 }
 
+interface CabinetMenuProps {
+  cabinet: CabinetControls;
+  collapsed: boolean;
+  onSelect?: () => void;
+}
+
+function CabinetMenu({ cabinet, collapsed, onSelect }: CabinetMenuProps) {
+  const { t } = useTranslation();
+  const actions = [
+    ...(cabinet.owner ? [{
+      label: t("cabinet.clients"),
+      icon: Users,
+      active: cabinet.panel === "clients",
+      run: () => cabinet.togglePanel("clients"),
+    }] : []),
+    {
+      label: t("cabinet.change"),
+      icon: KeyRound,
+      active: cabinet.panel === "password",
+      run: () => cabinet.togglePanel("password"),
+    },
+    { label: t("cabinet.signOut"), icon: LogOut, run: cabinet.logout },
+  ];
+
+  return (
+    <div className="grid shrink-0 gap-0.5 border-t border-border p-2.5">
+      <div
+        title={cabinet.login}
+        className={cn(
+          "flex items-center gap-3 px-2.5 py-2 text-sm font-medium text-text-primary",
+          collapsed && "justify-center px-0",
+        )}
+      >
+        <UserRound size={18} className="shrink-0" aria-hidden="true" />
+        <span className={collapsed ? "sr-only" : "truncate"}>{cabinet.login}</span>
+      </div>
+      {actions.map(({ label, icon: Icon, active, run }) => (
+        <button
+          key={label}
+          type="button"
+          title={collapsed ? label : undefined}
+          aria-pressed={active}
+          onClick={() => {
+            run();
+            onSelect?.();
+          }}
+          className={cn(
+            "flex items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm text-text-secondary hover:bg-surface-2 hover:text-text-primary",
+            collapsed && "justify-center px-0",
+            active && "bg-surface-2 text-text-primary",
+          )}
+        >
+          <Icon size={18} className="shrink-0" aria-hidden="true" />
+          <span className={collapsed ? "sr-only" : undefined}>{label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 interface SidebarProps {
+  cabinet: CabinetControls;
   collapsed: boolean;
   onToggleCollapsed: () => void;
   mobileOpen: boolean;
@@ -79,7 +143,7 @@ interface SidebarProps {
   hiddenRoutes: string[];
 }
 
-export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobile, hiddenRoutes }: SidebarProps) {
+export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobile, hiddenRoutes, cabinet }: SidebarProps) {
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -118,7 +182,13 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
             <span className="text-lg font-semibold tracking-tight text-text-primary">Aurum</span>
           </div>
         )}
-        <NavList collapsed={collapsed} hiddenRoutes={hiddenRoutes} />
+        <NavList
+          collapsed={collapsed}
+          hiddenRoutes={hiddenRoutes}
+          onNavigate={cabinet.closePanel}
+          cabinetPanelOpen={cabinet.panel !== null}
+        />
+        <CabinetMenu cabinet={cabinet} collapsed={collapsed} />
         <div className="border-t border-border p-2.5">
           <button
             type="button"
@@ -153,7 +223,16 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
                 <X size={18} />
               </button>
             </div>
-            <NavList collapsed={false} hiddenRoutes={hiddenRoutes} onNavigate={onCloseMobile} />
+            <NavList
+              collapsed={false}
+              hiddenRoutes={hiddenRoutes}
+              cabinetPanelOpen={cabinet.panel !== null}
+              onNavigate={() => {
+                cabinet.closePanel();
+                onCloseMobile();
+              }}
+            />
+            <CabinetMenu cabinet={cabinet} collapsed={false} onSelect={onCloseMobile} />
           </aside>
         </div>
       )}

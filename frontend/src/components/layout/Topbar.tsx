@@ -4,10 +4,11 @@ import { NAV_ITEMS } from "@/lib/navigation";
 import { useTranslation } from "@/lib/i18n";
 
 interface TopbarProps {
+  title?: string;
   onOpenMobileNav: () => void;
 }
 
-export function Topbar({ onOpenMobileNav }: TopbarProps) {
+export function Topbar({ onOpenMobileNav, title }: TopbarProps) {
   const location = useLocation();
   const { t } = useTranslation();
   const activeItem = NAV_ITEMS.find((item) => (item.to === "/" ? location.pathname === "/" : location.pathname.startsWith(item.to)));
@@ -22,7 +23,7 @@ export function Topbar({ onOpenMobileNav }: TopbarProps) {
       >
         <Menu size={20} />
       </button>
-      <h1 className="text-lg font-semibold text-text-primary">{activeItem ? t(activeItem.labelKey) : "Aurum"}</h1>
+      <h1 className="text-lg font-semibold text-text-primary">{title ?? (activeItem ? t(activeItem.labelKey) : "Aurum")}</h1>
     </header>
   );
 }

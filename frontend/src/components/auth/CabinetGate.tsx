@@ -22,12 +22,23 @@ interface Client {
   active: boolean;
 }
 
+type CabinetPanel = "clients" | "password";
+
+export interface CabinetControls {
+  login: string;
+  owner: boolean;
+  panel: CabinetPanel | null;
+  togglePanel: (panel: CabinetPanel) => void;
+  closePanel: () => void;
+  logout: () => void;
+}
+
 /** Check the current session and mount the financial app for the signed-in cabinet. */
-export function CabinetGate({ children }: { children: ReactNode }) {
+export function CabinetGate({ children }: { children: (controls: CabinetControls, panelContent: ReactNode, error: string | null) => ReactNode }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [identity, setIdentity] = useState<Identity | null | undefined>();
-  const [panel, setPanel] = useState<"clients" | "password" | null>(null);
+  const [panel, setPanel] = useState<CabinetPanel | null>(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -113,19 +124,22 @@ export function CabinetGate({ children }: { children: ReactNode }) {
       </main>
     );
   }
+  const controls: CabinetControls = {
+    login: identity.login,
+    owner: identity.owner,
+    panel,
+    togglePanel: (next) => setPanel((current) => current === next ? null : next),
+    closePanel: () => setPanel(null),
+    logout: () => void logout(),
+  };
+  const panelContent = panel === "clients" && identity.owner
+    ? <Clients />
+    : panel === "password" && <PasswordForm onSuccess={controls.closePanel} />;
+
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-2">
-        <span className="break-all">{identity.login}</span>
-        {identity.owner && <Button onClick={() => setPanel(panel === "clients" ? null : "clients")}>{t("cabinet.clients")}</Button>}
-        <Button onClick={() => setPanel(panel === "password" ? null : "password")}>{t("cabinet.change")}</Button>
-        <Button onClick={() => void logout()}>{t("cabinet.signOut")}</Button>
-      </div>
-      {error && <p className="px-4" role="alert">{t("cabinet.failed")}</p>}
-      {panel === "clients" && identity.owner && <Clients />}
-      {panel === "password" && <PasswordForm onSuccess={() => setPanel(null)} />}
-      {panel === null && <CabinetId.Provider value={identity.id}>{children}</CabinetId.Provider>}
-    </>
+    <CabinetId.Provider value={identity.id}>
+      {children(controls, panelContent, error ? t("cabinet.failed") : null)}
+    </CabinetId.Provider>
   );
 }
 
@@ -141,19 +155,20 @@ function PasswordForm({ onSuccess }: { onSuccess: () => void }) {
   /** Submit the current and replacement passwords. */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     const length = Array.from(String(formData.get("password") ?? "")).length;
     setPasswordLength(length);
     setFailed(false);
     if (length < minLength || length > maxLength) {
-      const field = event.currentTarget.elements.namedItem("password") as HTMLInputElement;
+      const field = form.elements.namedItem("password") as HTMLInputElement;
       field.setCustomValidity(t("cabinet.passwordLength", { min: minLength, max: maxLength }));
       field.reportValidity();
       return;
     }
     try {
       await api.post("/auth/password", Object.fromEntries(formData));
-      onSuccess();
+      if (form.isConnected) onSuccess();
     } catch {
       setFailed(true);
     }
@@ -233,8 +248,7 @@ function Clients() {
   }
 
   return (
-    <main className="mx-auto grid max-w-2xl gap-4 px-4 py-6">
-      <h1 className="text-xl font-semibold">{t("cabinet.clients")}</h1>
+    <section className="mx-auto grid max-w-2xl gap-4 px-4 py-6">
       <form className="flex flex-wrap items-end gap-2" onSubmit={create}>
         <label>{t("cabinet.login")}<Input name="login" required maxLength={64} /></label>
         <Button type="submit" disabled={busy}>{t("cabinet.create")}</Button>
@@ -255,6 +269,6 @@ function Clients() {
           </li>
         ))}
       </ul>
-    </main>
+    </section>
   );
 }

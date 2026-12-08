@@ -21,7 +21,9 @@ createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <CabinetGate>
-          <App />
+          {(cabinet, panelContent, cabinetError) => (
+            <App cabinet={cabinet} panelContent={panelContent} cabinetError={cabinetError} />
+          )}
         </CabinetGate>
       </BrowserRouter>
     </QueryClientProvider>

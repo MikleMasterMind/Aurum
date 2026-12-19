@@ -59,15 +59,15 @@ export function NetWorthChart({ summary, isLoading, range, onRangeChange }: NetW
 
   return (
     <Card>
-      <CardHeader className="items-start">
+      <CardHeader className="flex-col items-start sm:flex-row sm:flex-wrap">
         <div>
           <CardTitle>{t("nav.netWorth")}</CardTitle>
-          <p className="mt-1.5 text-2xl font-semibold tabular-nums text-text-primary sm:text-[28px]">
+          <p className="mt-1.5 max-sm:[overflow-wrap:anywhere] text-2xl font-semibold tabular-nums text-text-primary sm:text-[28px]">
             {isLoading ? "…" : formatCurrency(summary?.current ?? 0)}
           </p>
           {summary && (
             <p
-              className="mt-1 flex items-center gap-1 text-sm font-medium"
+              className="mt-1 flex flex-wrap items-center max-sm:[overflow-wrap:anywhere] gap-1 text-sm font-medium"
               style={{ color: trendColor }}
             >
               {isPositive ? <ArrowUp size={14} /> : <ArrowDown size={14} />}

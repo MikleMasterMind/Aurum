@@ -523,6 +523,7 @@ export function AssistantPage() {
         }}
       >
         <Input
+          className="min-w-0 text-base sm:pointer-fine:text-sm"
           value={input}
           onChange={(event) => setInput(event.target.value)}
           placeholder={busy ? t("assistant.thinking") : t("assistant.placeholder")}

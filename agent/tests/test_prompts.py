@@ -72,3 +72,10 @@ def test_prompt_defaults_new_transactions_to_main_account() -> None:
     assert 'When creating a transaction, use "Main Account" by default' in prompt
     assert "unless the user explicitly specifies another account" in prompt
     assert "ask the user which account to use" in prompt
+
+
+def test_prompt_checks_history_before_asking_for_category() -> None:
+    prompt = build_system_prompt(today="2026-11-21", currency="RUB")
+    assert "find_similar_transactions BEFORE asking" in prompt
+    assert "suggested_category_id" in prompt
+    assert "Explicit user choices always win" in prompt

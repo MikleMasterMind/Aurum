@@ -673,3 +673,43 @@ async def test_delete_transaction_cascades_its_splits(client: AsyncClient, accou
     # category filter would still find a (now-orphaned) match.
     resp = await client.get("/transactions", params={"category_id": sweets})
     assert resp.json()["total"] == 0
+
+
+async def test_similar_description_consensus(client, account_id, categories):
+    path = "/transactions/similar"
+    params = {"description": "КИОСК синий", "type": "expense"}
+    groceries = categories["Groceries"]["id"]
+    other = categories["Transportation"]["id"]
+    salary = categories["Salary"]["id"]
+
+    async def add(category, description="Синий киоск", kind="expense"):
+        response = await client.post(
+            "/transactions",
+            json=_txn(account_id, category_id=category, description=description, type=kind),
+        )
+        assert response.status_code == 201, response.text
+
+    await add(salary, kind="income")
+    await add(None)
+    assert (await client.post(path, json=params)).json() == {"items": [], "suggested_category_id": None}
+    await add(groceries)
+    await add(groceries, "Синий киос")
+    result = (await client.post(path, json=params)).json()
+    assert result["suggested_category_id"] == groceries
+    exact, typo = result["items"]
+    assert exact["similarity"] == 1
+    assert exact["category_count"] == 2
+    assert 0.6 <= typo["similarity"] < 1
+
+    weak = (await client.post(path, json={**params, "description": "Киоск"})).json()
+    assert weak["items"] and weak["suggested_category_id"] is None
+
+    await add(other)
+    for _ in range(5):
+        await add(groceries)
+    conflict = (await client.post(path, json=params)).json()
+    assert len(conflict["items"]) == 5
+    assert all(item["category_count"] == 7 for item in conflict["items"])
+    assert conflict["suggested_category_id"] is None
+    assert (await client.post(path, json={**params, "type": "transfer"})).status_code == 422
+    assert (await client.post(path, json={**params, "description": " "})).status_code == 422

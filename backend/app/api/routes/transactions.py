@@ -2,7 +2,7 @@ from datetime import date as date_
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -98,6 +98,49 @@ async def _build_splits(
             detail="All split categories must be the same parent category or its direct subcategories",
         )
     return [TransactionSplit(category_id=s.category_id, amount=s.amount, note=s.note) for s in splits]
+
+
+@router.post("/similar")
+async def find_similar_transactions(
+    type: Literal["income", "expense"] = Body(),
+    description: str = Body(min_length=1, max_length=255, pattern=r"\S"),
+    session: AsyncSession = Depends(get_session),
+):
+    """Suggest a category only when all strong matches agree."""
+    # Cabinet search paths exclude public, where the shared extension lives.
+    score = func.public.similarity(Transaction.description, description.strip())
+    strong = score >= 0.6
+    category = Transaction.category_id
+    stmt = (
+        select(
+            Transaction.id, Transaction.description, Transaction.date,
+            category, Category.name.label("category_name"),
+            score.label("similarity"),
+            func.count().over(partition_by=category).label("category_count"),
+            # Compute consensus before LIMIT so older conflicts are visible.
+            func.min(category).filter(strong).over().label("lowest"),
+            func.max(category).filter(strong).over().label("highest"),
+        )
+        .join(Category, category == Category.id)
+        .where(
+            Transaction.type == TransactionType(type),
+            Category.kind == CategoryKind(type),
+            score >= 0.3,
+        )
+        .order_by(score.desc(), Transaction.date.desc(), Transaction.id.desc())
+        .limit(5)
+    )
+    rows = (await session.execute(stmt)).mappings().all()
+    suggestion = None
+    if rows and rows[0]["lowest"] == rows[0]["highest"]:
+        suggestion = rows[0]["lowest"]
+    return {
+        "suggested_category_id": suggestion,
+        "items": [
+            {key: value for key, value in row.items() if key not in ("lowest", "highest")}
+            for row in rows
+        ],
+    }
 
 
 @router.get("", response_model=TransactionPage)

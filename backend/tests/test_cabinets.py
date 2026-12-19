@@ -42,6 +42,10 @@ async def test_client_access_and_financial_isolation(client):
         category_id = next(item["id"] for item in categories if item["name"] == "Groceries")
         transaction = await customer.post("/transactions", json=txn_payload(account_id, category_id=category_id))
         assert transaction.status_code == 201, transaction.text
+        query = {"description": transaction.json()["description"], "type": "expense"}
+        matches = await customer.post("/transactions/similar", json=query)
+        assert matches.json()["suggested_category_id"] == category_id
+        assert (await client.post("/transactions/similar", json=query)).json()["items"] == []
         for connection, total in ((customer, 10), (other, 0), (client, 0)):
             report = await connection.get("/reports/category-spending", params={"category_id": category_id})
             assert report.status_code == 200

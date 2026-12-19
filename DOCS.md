@@ -221,11 +221,23 @@ The core resource. A transaction is `income`, `expense`, or `transfer`.
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/transactions` | Paginated, filterable list. See query params below. |
+| `POST` | `/transactions/similar` | Find similar descriptions and suggest a category. |
 | `GET` | `/transactions/years` | Every year with data (plus the current year), for a year picker. Returns `[2024, 2025, 2026]`. |
 | `POST` | `/transactions` | Create one transaction. |
 | `POST` | `/transactions/bulk` | Create up to 5000 transactions in one all-or-nothing batch (CSV import). |
 | `PATCH` | `/transactions/{id}` | Update a transaction (partial). |
 | `DELETE` | `/transactions/{id}` | Delete a transaction. |
+
+### `POST /transactions/similar`
+
+Read-only lookup. Pass a JSON body with `description` (1–255 characters, nonblank) and `type` (`income` or
+`expense`). Searches categorized transactions of that type in the current
+cabinet using PostgreSQL `pg_trgm` (installed in `public` by Alembic).
+`items` contains up to five matches with similarity ≥ 0.30, best first,
+then newest first. Each includes id, date, description, similarity (0–1),
+category_id, category_name and category_count across all matching rows.
+`suggested_category_id` is null unless at least one match scores ≥ 0.60
+and all matches at or above that threshold share a category.
 
 ### `GET /transactions` query params
 

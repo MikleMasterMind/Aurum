@@ -1799,6 +1799,7 @@ async def test_post_recurring_path_returns_advanced_template(mock_client_factory
         ("create_tag", True),
         ("get_transaction", False),
         ("search_transactions", False),
+        ("find_similar_transactions", False),
         ("create_transaction", True),
         ("update_transaction", True),
         ("delete_transaction", True),
@@ -1838,3 +1839,15 @@ async def test_every_tool_is_classified(
     bundle = build_tools(client)
     assert (tool_name in bundle.write_names) is is_write
     assert tool_name in bundle_by_name(bundle)
+
+
+async def test_find_similar_transactions(mock_client_factory: Any) -> None:
+    payload = {"suggested_category_id": 7, "items": [{"category_count": 2}]}
+    client, calls = mock_client_factory(lambda request: httpx.Response(200, json=payload))
+    args = {"description": "Синий киоск", "type": "expense"}
+    result = await bundle_by_name(build_tools(client))["find_similar_transactions"].ainvoke(args)
+    assert json.loads(result) == payload
+    assert calls[0].method == "POST"
+    assert calls[0].url.path.endswith("/transactions/similar")
+    assert not calls[0].url.params
+    assert body_of(calls[0]) == args

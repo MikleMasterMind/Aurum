@@ -710,6 +710,19 @@ def build_tools(client: AurumClient) -> ToolBundle:
         )
 
     @registry.add(
+        "Find similar past descriptions for an income or expense. Pass only "
+        "the purchase or income description, without amount or date. Returns "
+        "up to five examples with similarity, category_count and a top-level "
+        "suggested_category_id (null if weak or conflicting)."
+    )
+    async def find_similar_transactions(description: str, type: str) -> str:
+        return await call(
+            "POST",
+            f"{PATH_TRANSACTIONS}/similar",
+            body={"description": description, "type": type},
+        )
+
+    @registry.add(
         "Search transactions. All filters are optional: year (2000-2100) "
         "and/or month (1-12), or start_date/end_date ('YYYY-MM-DD', "
         "inclusive, combinable with year/month), account_id, category_id, "

@@ -23,9 +23,9 @@ $ aurum-agent
 
 ## How it works
 
-- **LangChain tools** wrap the REST endpoints — 41 of them: accounts
+- **LangChain tools** wrap the REST endpoints — 42 of them: accounts
   (list/create/update/delete), categories (list/create/update/delete),
-  tags (list/create), transactions (get/search/create/update/delete),
+  tags (list/create), transactions (get/search/find similar/create/update/delete),
   budgets (list/status/create/update/delete), goals
   (list/create/update/delete/contribute), recurring templates
   (list/create/update/delete/post), and eleven read-only

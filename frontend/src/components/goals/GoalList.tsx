@@ -33,12 +33,12 @@ export function GoalList({ items, onContribute, onEdit, onDelete }: GoalListProp
 
         return (
           <li key={goal.id} className="py-3">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2">
                 <Flag size={16} className="text-text-secondary" />
               </span>
               <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">{goal.name}</span>
-              <span className="shrink-0 text-sm tabular-nums text-text-primary">
+              <span className="order-last basis-full [overflow-wrap:anywhere] sm:order-none sm:basis-auto sm:shrink-0 text-sm tabular-nums text-text-primary">
                 {formatCurrency(current)} <span className="text-text-muted">/ {formatCurrency(target)}</span>
               </span>
               <span className="flex shrink-0 gap-1">
@@ -68,7 +68,7 @@ export function GoalList({ items, onContribute, onEdit, onDelete }: GoalListProp
                 </button>
               </span>
             </div>
-            <div className="mt-2 flex items-center gap-2 pl-12">
+            <div className="mt-2 flex items-center gap-2 sm:pl-12">
               <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
                 <span
                   className="block h-full rounded-full bg-success"
@@ -79,7 +79,7 @@ export function GoalList({ items, onContribute, onEdit, onDelete }: GoalListProp
                 {goal.percent.toFixed(0)}%
               </span>
             </div>
-            <p className="mt-1 pl-12 text-xs" style={{ color: goal.is_reached ? "var(--success)" : "var(--text-muted)" }}>
+            <p className="mt-1 [overflow-wrap:anywhere] sm:pl-12 text-xs" style={{ color: goal.is_reached ? "var(--success)" : "var(--text-muted)" }}>
               {goal.is_reached
                 ? t("goal.reached")
                 : goal.target_date

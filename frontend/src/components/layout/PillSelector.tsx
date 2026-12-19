@@ -13,7 +13,7 @@ interface PillSelectorProps<T extends string> {
 
 export function PillSelector<T extends string>({ options, value, onChange }: PillSelectorProps<T>) {
   return (
-    <div className="inline-flex gap-1 rounded-lg border border-border bg-surface-1 p-1">
+    <div className="inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-border bg-surface-1 p-1">
       {options.map((option) => {
         const active = option.value === value;
         return (

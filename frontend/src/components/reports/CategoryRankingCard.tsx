@@ -50,11 +50,11 @@ export function CategoryRankingCard({ items, isLoading, selectedCategoryId, onSe
                       isSelected ? "bg-surface-2" : ""
                     }`}
                   >
-                    {/* Fixed-width slot on every row, populated or not — the
+                    {/* On desktop reserve a slot even for rows without children — the
                         amount column at the row's end must stay flush right
                         the same way whether or not this row has a
                         breakdown to open. */}
-                    <span className="ml-1 flex h-8 w-7 shrink-0 items-center justify-center">
+                    <span className={`h-8 w-7 shrink-0 items-center justify-center sm:ml-1 sm:flex ${hasChildren ? "flex" : "hidden"}`}>
                       {hasChildren && (
                         <button
                           type="button"
@@ -69,9 +69,9 @@ export function CategoryRankingCard({ items, isLoading, selectedCategoryId, onSe
                     <button
                       type="button"
                       onClick={() => onSelectCategory(item.category_id)}
-                      className="flex flex-1 items-center gap-3 py-2.5 text-left"
+                      className="grid min-w-0 flex-1 grid-cols-[auto_auto_1fr] items-center gap-x-1.5 gap-y-0.5 py-2.5 text-left sm:flex sm:gap-3"
                     >
-                      <span className="w-4 shrink-0 text-right text-xs tabular-nums text-text-muted">{index + 1}</span>
+                      <span className="shrink-0 text-right sm:w-4 text-xs tabular-nums text-text-muted">{index + 1}</span>
                       <span
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
                         style={{ backgroundColor: `${item.color}26` }}
@@ -92,7 +92,7 @@ export function CategoryRankingCard({ items, isLoading, selectedCategoryId, onSe
                           {item.percent.toFixed(0)}%
                         </span>
                       </span>
-                      <span className="shrink-0 text-sm font-medium tabular-nums text-text-primary">
+                      <span className="col-span-full text-right [overflow-wrap:anywhere] sm:shrink-0 text-sm font-medium tabular-nums text-text-primary">
                         {formatCurrency(item.amount)}
                       </span>
                     </button>

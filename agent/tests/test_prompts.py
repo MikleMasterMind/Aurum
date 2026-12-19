@@ -64,3 +64,11 @@ def test_prompt_pins_advisor_rules() -> None:
     assert "suggest_budgets" in prompt
     assert "savings_forecast" in prompt
     assert "no investment advice" in prompt
+
+
+def test_prompt_defaults_new_transactions_to_main_account() -> None:
+    prompt = build_system_prompt(today="2026-11-21", currency="USD")
+
+    assert 'When creating a transaction, use "Main Account" by default' in prompt
+    assert "unless the user explicitly specifies another account" in prompt
+    assert "ask the user which account to use" in prompt

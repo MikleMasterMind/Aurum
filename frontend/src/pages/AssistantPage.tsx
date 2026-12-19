@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { RefreshCw, Send } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { confirmChatCalls, resetChatThread, sendChatMessage } from "@/api/chat";
@@ -6,7 +6,6 @@ import { CabinetId } from "@/components/auth/CabinetGate";
 import { ChatMarkdown } from "@/components/assistant/ChatMarkdown";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
 import { LoadingDots } from "@/components/ui/LoadingDots";
 import { useChatStatus } from "@/hooks/useChatStatus";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
@@ -190,6 +189,8 @@ export function AssistantPage() {
   // the request fires only once every card has its answer.
   const [decided, setDecided] = useState<Record<string, boolean>>(restored.decided);
   const [input, setInput] = useState("");
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
   // One turn at a time, end to end: locks the send button, the cards
   // and the new-chat button while a turn is running.
   const [busy, setBusy] = useState(false);
@@ -339,6 +340,19 @@ export function AssistantPage() {
     }
   };
 
+  useLayoutEffect(() => {
+    const field = inputRef.current;
+    if (!field || CSS.supports("field-sizing", "content")) return;
+    // Older browsers need a fresh measurement after edits and width changes.
+    const resize = () => {
+      field.style.height = "auto";
+      field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, [input, status?.configured, busy]);
+
   if (isLoading) {
     return <p className="py-10 text-center text-sm text-text-muted">{t("common.loading")}</p>;
   }
@@ -435,7 +449,7 @@ export function AssistantPage() {
             {message.role === "assistant" && !message.isError ? (
               <ChatMarkdown text={message.text} />
             ) : (
-              <span className="whitespace-pre-wrap">{message.text}</span>
+              <span className="whitespace-pre-wrap wrap-anywhere">{message.text}</span>
             )}
           </div>
         ))}
@@ -516,14 +530,23 @@ export function AssistantPage() {
           cards are the only way forward, same as the terminal's y/n
           prompt refusing any other answer. */}
       <form
-        className="flex gap-2"
+        className="flex items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           handleSend();
         }}
       >
-        <Input
-          className="min-w-0 text-base sm:pointer-fine:text-sm"
+        <textarea
+          ref={inputRef}
+          rows={1}
+          className="field-sizing-content max-h-[45dvh] min-h-9 min-w-0 flex-1 resize-none rounded-lg border border-border bg-surface-1 px-3 py-1.5 text-base leading-5 wrap-anywhere text-text-primary outline-none focus:border-series-1 sm:pointer-fine:text-sm"
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            // Keep the return key for line breaks on touch-first devices.
+            if (window.matchMedia("(pointer: coarse)").matches) return;
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
+          }}
           value={input}
           onChange={(event) => setInput(event.target.value)}
           placeholder={busy ? t("assistant.thinking") : t("assistant.placeholder")}

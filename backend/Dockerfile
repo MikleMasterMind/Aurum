@@ -30,8 +30,13 @@ COPY agent/aurum_agent ./aurum_agent
 # Note for running the test suite (see tests/README.md): installing
 # requirements-dev.txt inside the container now needs `--user`, or run the
 # exec with `-u root`.
-RUN useradd --create-home --uid 10001 aurum
+RUN useradd --create-home --uid 10001 aurum \
+    && chmod -R u=rwX,go=rX /app
 USER aurum
+
+# Read every source file as the runtime user, including lazily imported modules.
+RUN cat alembic.ini >/dev/null \
+    && find app alembic aurum_agent -type f -exec cat {} + >/dev/null
 
 EXPOSE 8000
 

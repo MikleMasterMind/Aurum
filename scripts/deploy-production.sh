@@ -6,7 +6,6 @@ main() {
     [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
     cd /root/Aurum
 
-    umask 077
     exec 9>/root/aurum-deploy.lock
     flock -w 60 9
 
@@ -26,6 +25,7 @@ main() {
     git merge-base --is-ancestor HEAD "$revision"
 
     compose=(docker compose -f docker-compose.yml -f docker-compose.tls.yml)
+    umask 077
     backup_dir=/root/aurum-backups
     mkdir -p -m 700 "$backup_dir"
     backup=$(mktemp "$backup_dir/$(date -u +%Y%m%dT%H%M%SZ)-${revision:0:12}.XXXXXX")
@@ -38,6 +38,8 @@ main() {
     trap - EXIT
     echo "Database backup saved to $backup.dump"
 
+    # Git checkout modes propagate into Docker COPY layers.
+    umask 022
     git merge --ff-only --no-overwrite-ignore "$revision"
     "${compose[@]}" build backend web
     # Keep the existing database container and its volume in place.

@@ -584,6 +584,7 @@ const ru = {
   "assistant.unconfigured.title": "Ассистент не настроен",
   "assistant.unconfigured.hint":
     "Добавьте ключ AURUM_AGENT_LLM_API_KEY в корневой .env (см. .env.example и agent/README.md) и перезапустите стек: docker compose up -d.",
+  "assistant.error.providerAuth": "API-ключ недействителен или истёк. Проверьте настройки провайдера.",
   "assistant.error.turnFailed": "Ход не удался — попробуйте ещё раз или начните новый диалог.",
   "assistant.error.confirmRequired": "Сначала подтвердите или отклоните предложенную запись.",
   "assistant.error.confirmExpired": "Подтверждение устарело — начните новый диалог.",
@@ -1181,6 +1182,7 @@ const en: Record<keyof typeof ru, string> = {
   "assistant.unconfigured.title": "The assistant is not configured",
   "assistant.unconfigured.hint":
     "Add AURUM_AGENT_LLM_API_KEY to the root .env (see .env.example and agent/README.md) and restart the stack: docker compose up -d.",
+  "assistant.error.providerAuth": "The API key is invalid or has expired. Check your provider settings.",
   "assistant.error.turnFailed": "That turn failed — try again or start a new chat.",
   "assistant.error.confirmRequired": "First approve or decline the proposed entry.",
   "assistant.error.confirmExpired": "The confirmation has expired — start a new chat.",

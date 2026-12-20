@@ -18,6 +18,7 @@ from uuid import uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from langchain_core.exceptions import ModelAuthenticationError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
@@ -468,14 +469,21 @@ async def test_reset_forgets_old_thread_pending(
     assert resp.json()["reply"] == "Начинаем с чистого листа."
 
 
+@pytest.mark.parametrize(
+    ("failure", "expected_code"),
+    [
+        (RuntimeError("provider exploded"), "turn_failed"),
+        (ModelAuthenticationError("token expired or incorrect"), "provider_auth_failed"),
+    ],
+)
 async def test_provider_failure_is_an_error_code_not_a_500(
-    client: AsyncClient,
+    client: AsyncClient, failure: Exception, expected_code: str,
 ) -> None:
     class ExplodingModel(ScriptedModel):
         # The provider dying mid-turn must surface as a localized code,
         # with the service alive for the next turn.
         async def _agenerate(self, messages: Any, **kwargs: Any) -> Any:
-            raise RuntimeError("provider exploded")
+            raise failure
 
     service = create_chat_service(
         settings=TEST_LLM,
@@ -488,10 +496,10 @@ async def test_provider_failure_is_an_error_code_not_a_500(
     resp = await client.post("/chat/messages", json={"thread_id": thread, "text": "привет"})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["error"] == "turn_failed"
+    assert body["error"] == expected_code
     assert body["reply"] == ""
     assert body["pending"] == []
     # The service survived: the next message is a fresh turn (it fails
     # the same scripted way, but as a turn — not a crashed endpoint).
     resp = await client.post("/chat/messages", json={"thread_id": thread, "text": "ещё раз"})
-    assert resp.json()["error"] == "turn_failed"
+    assert resp.json()["error"] == expected_code

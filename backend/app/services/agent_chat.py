@@ -27,6 +27,7 @@ from typing import Any
 from uuid import uuid4
 
 import httpx
+from langchain_core.exceptions import ModelAuthenticationError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage
 from langchain_openai import ChatOpenAI
@@ -54,6 +55,7 @@ LOOPBACK_API_URL = "http://127.0.0.1:8000/api"
 # the API response — a provider error can quote request internals.
 ERROR_CONFIRM_REQUIRED = "confirm_required"  # free text while a write awaits its decision
 ERROR_STALE_CONFIRM = "confirm_expired"  # decision arrived with nothing pending (restart, stale tab)
+ERROR_PROVIDER_AUTH = "provider_auth_failed"
 ERROR_TURN_FAILED = "turn_failed"  # the graph blew up; the log has the details
 
 
@@ -259,6 +261,8 @@ class AgentChatService:
                 # honest way out is a new thread, not a broken gate.
                 logger.warning("agent chat turn failed on thread %s: %r", thread_id, error)
                 self._awaiting.pop(thread_id, None)
+                if isinstance(error, ModelAuthenticationError):
+                    return ChatTurn(error=ERROR_PROVIDER_AUTH)
                 return ChatTurn(error=ERROR_TURN_FAILED)
         if "__interrupt__" in result:
             # The confirmation gate froze before any write ran: the

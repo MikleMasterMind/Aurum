@@ -98,6 +98,7 @@ function loadPersistedView(viewKey: string): PersistedChatView {
 // speak either language; the fallback keeps a future unknown code from
 // rendering as a blank bubble.
 const ERROR_KEYS: Record<string, TranslationKey> = {
+  provider_auth_failed: "assistant.error.providerAuth",
   turn_failed: "assistant.error.turnFailed",
   confirm_required: "assistant.error.confirmRequired",
   confirm_expired: "assistant.error.confirmExpired",
